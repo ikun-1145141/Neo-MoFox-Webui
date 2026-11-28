@@ -73,7 +73,7 @@ class PluginMarketSettings(BaseModel):
         base_url: 官方插件市场 API 基础地址
     """
 
-    base_url: str = Field(default="https://39.96.71.162", description="官方插件市场 API 基础地址")
+    base_url: str = Field(default="https://market.mofox.chat/", description="官方插件市场 API 基础地址")
 
 
 class WebuiSettings(BaseModel):
