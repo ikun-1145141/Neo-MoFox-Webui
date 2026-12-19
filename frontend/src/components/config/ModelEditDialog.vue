@@ -345,6 +345,121 @@
               </div>
             </div>
 
+            <div class="form-field">
+              <label for="task-policy">{{ t('modelEditDialog.task.policyLabel') }}</label>
+              <p class="field-description">{{ t('modelEditDialog.task.policyDesc') }}</p>
+              <MdSelect
+                :model-value="taskPolicyValue"
+                :options="policyOptions"
+                :placeholder="inheritPolicyLabel"
+                :aria-label="t('modelEditDialog.task.policyLabel')"
+                @update:model-value="handleTaskPolicyChange"
+              />
+              <span class="field-hint">{{ taskPolicyHint }}</span>
+            </div>
+
+            <div v-if="unknownTaskPolicy" class="policy-warning">
+              <Icon icon="material-symbols:warning-outline-rounded" :size="18" />
+              <span>{{ t('modelEditDialog.task.unknownPolicyHint', { policy: taskPolicyValue }) }}</span>
+            </div>
+
+            <div v-if="!effectivePolicySchema" class="policy-params-card">
+              <p class="field-description policy-params-desc">
+                {{ t('modelEditDialog.task.policySchemaUnavailable') }}
+              </p>
+            </div>
+
+            <div v-else class="policy-params-card">
+              <h4 class="policy-params-title">{{ t('modelEditDialog.task.policyParamsTitle') }}</h4>
+              <p v-if="effectivePolicySchema.parameters.length === 0" class="field-description policy-params-desc">
+                {{ t('modelEditDialog.task.policyNoParams') }}
+              </p>
+              <template v-else>
+                <p class="field-description">{{ t('modelEditDialog.task.policyParamsHint') }}</p>
+                <div class="policy-param-list">
+                  <div
+                    v-for="param in effectivePolicySchema.parameters"
+                    :key="param.key"
+                  >
+                    <template v-if="param.kind === 'model_weights'">
+                      <p class="field-description">{{ t('modelEditDialog.task.weightsDesc') }}</p>
+                      <p v-if="weightedModelNames.length === 0" class="field-hint">
+                        {{ t('modelEditDialog.task.weightsEmpty') }}
+                      </p>
+                      <div v-else class="weight-list">
+                        <div
+                          v-for="(modelName, idx) in weightedModelNames"
+                          :key="`${param.key}-${modelName}`"
+                          class="weight-row"
+                        >
+                          <label :for="`task-weight-${param.key}-${idx}`">{{ modelName }}</label>
+                          <input
+                            :id="`task-weight-${param.key}-${idx}`"
+                            :value="getWeightDraftValue(param.key, modelName)"
+                            type="number"
+                            :min="param.minimum ?? 1"
+                            :step="param.step ?? 1"
+                            @input="setWeightDraftValue(param.key, modelName, $event)"
+                          />
+                        </div>
+                      </div>
+                      <p v-if="getStaleWeightNames(param.key).length > 0" class="field-hint policy-stale-hint">
+                        {{ t('modelEditDialog.task.staleWeightsHint', { models: getStaleWeightNames(param.key).join(', ') }) }}
+                      </p>
+                    </template>
+
+                    <div
+                      v-else-if="param.kind === 'number' || param.kind === 'integer'"
+                      class="form-field"
+                    >
+                      <label :for="`task-policy-${param.key}`">
+                        {{ policyParamLabel(effectivePolicySchema.name, param) }}
+                        <span class="param-key">{{ param.key }}</span>
+                      </label>
+                      <input
+                        :id="`task-policy-${param.key}`"
+                        v-model.number="policyParamsDraft[param.key]"
+                        type="number"
+                        :min="param.minimum ?? undefined"
+                        :step="param.step ?? (param.kind === 'integer' ? 1 : 'any')"
+                        :placeholder="param.default !== null && param.default !== undefined ? String(param.default) : ''"
+                      />
+                    </div>
+
+                    <div v-else-if="param.kind === 'boolean'" class="form-field">
+                      <label class="policy-checkbox">
+                        <input v-model="policyParamsDraft[param.key]" type="checkbox" />
+                        <span>{{ policyParamLabel(effectivePolicySchema.name, param) }}</span>
+                        <span class="param-key">{{ param.key }}</span>
+                      </label>
+                    </div>
+
+                    <div v-else-if="param.kind === 'string'" class="form-field">
+                      <label :for="`task-policy-${param.key}`">
+                        {{ policyParamLabel(effectivePolicySchema.name, param) }}
+                        <span class="param-key">{{ param.key }}</span>
+                      </label>
+                      <input
+                        :id="`task-policy-${param.key}`"
+                        v-model="policyParamsDraft[param.key]"
+                        type="text"
+                      />
+                    </div>
+
+                    <div v-else class="form-field">
+                      <label>
+                        {{ policyParamLabel(effectivePolicySchema.name, param) }}
+                        <span class="param-key">{{ param.key }}</span>
+                      </label>
+                      <p class="field-hint">
+                        {{ t('modelEditDialog.task.unsupportedParamType', { type: param.kind }) }}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+
             <div class="form-row">
               <div class="form-field">
                 <label for="task-max-tokens">最大 Tokens</label>
@@ -397,9 +512,24 @@ import Icon from '../common/Icon.vue'
 import MdSelect from '../common/MdSelect.vue'
 import ModelIdentifierInput from './ModelIdentifierInput.vue'
 import { listRemoteModels } from '@/api/modules/config'
-import type { RemoteModelListRequest, RemoteModelOption } from '@/api/types/config'
+import type {
+  PolicyParameterSchema,
+  PolicySchema,
+  RemoteModelListRequest,
+  RemoteModelOption,
+} from '@/api/types/config'
 import { closeAllDropdowns } from '@/utils/useDropdownManager'
 import { clampNumber } from '@/utils/number'
+import {
+  DEFAULT_POLICY,
+  buildPolicyParamsPayload,
+  createPolicyParamsDraft,
+  findPolicySchema,
+  isPlainObject,
+  resolveEffectivePolicyName,
+  uniqueModelNames,
+  type PolicyParamsDraft,
+} from './modelPolicies'
 
 const { t } = useI18n()
 const dialogStore = useDialogStore()
@@ -450,6 +580,8 @@ interface Props {
   providers?: string[] // 模型编辑时需要的提供商列表
   models?: string[] // 任务编辑时需要的模型列表
   providersInfo?: Record<string, any>[] // 完整提供商信息（用于识别 DeepSeek responses）
+  defaultPolicy?: string // 全局默认调度策略（core.toml [llm].default_policy）
+  policySchemas?: PolicySchema[] // 后端反射核心策略构造函数得到的参数 Schema
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -460,6 +592,8 @@ const props = withDefaults(defineProps<Props>(), {
   providers: () => [],
   models: () => [],
   providersInfo: () => [],
+  defaultPolicy: DEFAULT_POLICY,
+  policySchemas: () => [],
 })
 
 // Emits
@@ -475,6 +609,152 @@ const extraParamsText = ref('{}')
 const headersText = ref('{}')
 const queryText = ref('{}')
 const bodyText = ref('{}')
+// 任务策略参数草稿：只在保存时校验并写入 formData.policy_params
+const policyParamsDraft = ref<PolicyParamsDraft>({})
+
+const defaultPolicyName = computed(() => {
+  const schema = findPolicySchema(props.policySchemas, props.defaultPolicy)
+  return schema?.name ?? props.defaultPolicy ?? DEFAULT_POLICY
+})
+const taskPolicyValue = computed(() =>
+  typeof formData.value.policy === 'string' ? formData.value.policy : ''
+)
+const unknownTaskPolicy = computed(
+  () =>
+    props.policySchemas.length > 0 &&
+    Boolean(taskPolicyValue.value) &&
+    !findPolicySchema(props.policySchemas, taskPolicyValue.value)
+)
+const effectivePolicyName = computed(() =>
+  resolveEffectivePolicyName(
+    taskPolicyValue.value,
+    defaultPolicyName.value,
+    props.policySchemas
+  )
+)
+const effectivePolicySchema = computed(() =>
+  findPolicySchema(props.policySchemas, effectivePolicyName.value)
+)
+const weightedModelNames = computed(() => uniqueModelNames(formData.value.model_list))
+const inheritPolicyLabel = computed(() =>
+  t('modelEditDialog.task.policyInheritOption', {
+    policy: policyDisplayName(defaultPolicyName.value),
+  })
+)
+const policyOptions = computed(() => {
+  const options: Array<{ label: string; value: string }> = [
+    { label: inheritPolicyLabel.value, value: '' },
+    ...props.policySchemas.map(schema => ({
+      label: policyDisplayName(schema.name),
+      value: schema.name,
+    })),
+  ]
+  if (unknownTaskPolicy.value) {
+    options.push({
+      label: t('modelEditDialog.task.unknownPolicyOption', {
+        policy: taskPolicyValue.value,
+      }),
+      value: taskPolicyValue.value,
+    })
+  }
+  return options
+})
+const taskPolicyHint = computed(() => {
+  if (unknownTaskPolicy.value) return ''
+  if (!taskPolicyValue.value) {
+    return t('modelEditDialog.task.policyInheritHint', {
+      policy: policyDisplayName(defaultPolicyName.value),
+    })
+  }
+  return policyHint(effectivePolicyName.value)
+})
+
+function policyDisplayName(name: string): string {
+  const key = `modelEditDialog.task.policies.${name}`
+  const translated = t(key)
+  if (translated !== key) return translated
+  const schema = findPolicySchema(props.policySchemas, name)
+  return schema?.description || name
+}
+
+function policyHint(name: string): string {
+  const key = `modelEditDialog.task.policyHints.${name}`
+  const translated = t(key)
+  if (translated !== key) return translated
+  const schema = findPolicySchema(props.policySchemas, name)
+  return schema?.description || ''
+}
+
+function policyParamLabel(policyName: string, param: PolicyParameterSchema): string {
+  const key = `modelEditDialog.task.policyParams.${policyName}.${param.key}`
+  const translated = t(key)
+  return translated !== key ? translated : param.key
+}
+
+function getStaleWeightNames(paramKey: string): string[] {
+  const draft = policyParamsDraft.value[paramKey]
+  if (!isPlainObject(draft)) return []
+  const selected = new Set(weightedModelNames.value)
+  return Object.keys(draft).filter(name => !selected.has(name))
+}
+
+function resetPolicyParamsDraft() {
+  if (props.type !== 'task') {
+    policyParamsDraft.value = {}
+    return
+  }
+  policyParamsDraft.value = createPolicyParamsDraft(
+    effectivePolicySchema.value,
+    formData.value.policy_params,
+    weightedModelNames.value
+  )
+}
+
+function handleTaskPolicyChange(value: string | number | null) {
+  const next = value === null || value === undefined ? '' : String(value)
+  formData.value.policy = next
+  const nextName = resolveEffectivePolicyName(
+    next,
+    defaultPolicyName.value,
+    props.policySchemas
+  )
+  policyParamsDraft.value = createPolicyParamsDraft(
+    findPolicySchema(props.policySchemas, nextName),
+    {},
+    weightedModelNames.value
+  )
+}
+
+function getWeightDraftValue(paramKey: string, modelName: string): number | string {
+  const weights = policyParamsDraft.value[paramKey]
+  if (!isPlainObject(weights)) return 1
+  const value = weights[modelName]
+  return typeof value === 'number' || typeof value === 'string' ? value : 1
+}
+
+function setWeightDraftValue(paramKey: string, modelName: string, event: Event) {
+  const raw = (event.target as HTMLInputElement).value
+  if (!isPlainObject(policyParamsDraft.value[paramKey])) {
+    policyParamsDraft.value[paramKey] = {}
+  }
+  const weights = policyParamsDraft.value[paramKey] as Record<string, any>
+  weights[modelName] = raw === '' ? '' : Number(raw)
+}
+
+// 策略 Schema 异步到达时，补全尚未初始化的参数草稿
+watch(
+  () => props.policySchemas,
+  () => {
+    if (
+      props.type === 'task' &&
+      props.isOpen &&
+      effectivePolicySchema.value &&
+      Object.keys(policyParamsDraft.value).length === 0
+    ) {
+      resetPolicyParamsDraft()
+    }
+  }
+)
 
 // 标题
 const title = ref('')
@@ -641,6 +921,8 @@ function initForm() {
       formData.value = {
         name: '',
         model_list: [''],
+        policy: '',
+        policy_params: {},
         max_tokens: 4096,
         temperature: 0.7,
       }
@@ -649,14 +931,25 @@ function initForm() {
     // 编辑模式：复制现有数据
     formData.value = JSON.parse(JSON.stringify(props.data))
     
-    // 任务类型特殊处理：确保 model_list 是数组
-    if (props.type === 'task' && !Array.isArray(formData.value.model_list)) {
-      formData.value.model_list = []
+    // 任务类型特殊处理：确保 model_list 是数组，补齐策略字段
+    if (props.type === 'task') {
+      if (!Array.isArray(formData.value.model_list)) {
+        formData.value.model_list = []
+      }
+      if (typeof formData.value.policy !== 'string') {
+        formData.value.policy = ''
+      }
+      if (!isPlainObject(formData.value.policy_params)) {
+        formData.value.policy_params = {}
+      }
     }
   }
 
   if (props.type === 'model') {
     syncExtraParamsText()
+  }
+  if (props.type === 'task') {
+    resetPolicyParamsDraft()
   }
 }
 
@@ -800,6 +1093,59 @@ async function handleSubmit() {
       await dialogStore.alert(t('modelEditDialog.errors.needOneModel'))
       return
     }
+
+    const policyValue = taskPolicyValue.value.trim()
+    if (
+      policyValue &&
+      props.policySchemas.length > 0 &&
+      !findPolicySchema(props.policySchemas, policyValue)
+    ) {
+      await dialogStore.alert(
+        t('modelEditDialog.errors.invalidPolicy', { policy: policyValue })
+      )
+      return
+    }
+
+    const effectiveName = resolveEffectivePolicyName(
+      policyValue,
+      defaultPolicyName.value,
+      props.policySchemas
+    )
+    const effectiveSchema = findPolicySchema(props.policySchemas, effectiveName)
+    const modelNames = uniqueModelNames(formData.value.model_list)
+    const built = buildPolicyParamsPayload(
+      effectiveSchema,
+      policyParamsDraft.value,
+      modelNames
+    )
+    if (!built.ok) {
+      const error = built.error
+      if (error.type === 'invalidWeight') {
+        await dialogStore.alert(
+          t('modelEditDialog.errors.invalidWeight', { model: error.model })
+        )
+      } else if (error.type === 'missingRequired') {
+        await dialogStore.alert(
+          t('modelEditDialog.errors.missingParam', { param: error.param })
+        )
+      } else if (error.type === 'invalidNumber') {
+        const paramDef = effectiveSchema?.parameters.find(
+          param => param.key === error.param
+        )
+        await dialogStore.alert(
+          t('modelEditDialog.errors.invalidNumber', {
+            param: paramDef
+              ? policyParamLabel(effectiveName, paramDef)
+              : error.param,
+          })
+        )
+      } else {
+        await dialogStore.alert(t('modelEditDialog.errors.policySchemaUnavailable'))
+      }
+      return
+    }
+    formData.value.policy = policyValue
+    formData.value.policy_params = built.params
   }
 
   emit('submit', formData.value)
@@ -1134,6 +1480,97 @@ async function handleSubmit() {
 .add-model-btn:hover {
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
+}
+
+.policy-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.policy-params-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-low, var(--md-sys-color-surface-container));
+}
+
+.policy-params-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.policy-params-desc {
+  margin: 0;
+}
+
+.policy-param-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.param-key {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.weight-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.weight-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.weight-row label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+
+.weight-row input {
+  width: 96px;
+  flex-shrink: 0;
+  padding: 10px 12px;
+  font-size: 14px;
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 8px;
+  font-family: inherit;
+  transition: all 0.2s;
+}
+
+.weight-row input:focus {
+  outline: none;
+  border-color: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 2px var(--md-sys-color-primary-container);
+}
+
+.policy-stale-hint {
+  color: var(--md-sys-color-error);
 }
 
 .dialog-footer {

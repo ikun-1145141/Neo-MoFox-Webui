@@ -189,6 +189,33 @@ export interface PluginConfigEntry {
   config_description: string
   is_loaded: boolean
 }
+/** 调度策略参数类型（对应后端 PolicyParameterSchema.kind）。 */
+export type PolicyParameterKind =
+  | 'integer'
+  | 'number'
+  | 'boolean'
+  | 'string'
+  | 'model_weights'
+  | 'json'
+
+/** 策略构造函数单个参数的 Schema。 */
+export interface PolicyParameterSchema {
+  key: string
+  kind: PolicyParameterKind
+  default?: unknown
+  required: boolean
+  annotation: string
+  minimum?: number | null
+  step?: number | null
+}
+
+/** 单个调度策略及其可配置参数。 */
+export interface PolicySchema {
+  name: string
+  description?: string
+  parameters: PolicyParameterSchema[]
+}
+
 /** 仅这三种协议支持自动枚举，不限制供应商配置中已有的其他类型。 */
 export type RemoteModelClientType = 'openai' | 'anthropic' | 'gemini'
 

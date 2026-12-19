@@ -250,6 +250,14 @@
                       <span class="value">{{ (task as any).model_list?.join(', ') || '-' }}</span>
                     </div>
                     <div class="info-item">
+                      <span class="label">{{ t('modelConfigEditor.tasks.policy') }}</span>
+                      <span class="value">{{ taskPolicyText(task) }}</span>
+                    </div>
+                    <div class="info-item">
+                      <span class="label">{{ t('modelConfigEditor.tasks.policyParams') }}</span>
+                      <span class="value">{{ taskPolicyParamsText(task) }}</span>
+                    </div>
+                    <div class="info-item">
                       <span class="label">{{ t('modelConfigEditor.tasks.maxTokens') }}</span>
                       <span class="value">{{ (task as any).max_tokens || '-' }}</span>
                     </div>
@@ -284,6 +292,8 @@
       :providers="providerNames"
       :providers-info="localData.api_providers"
       :models="modelNames"
+      :default-policy="defaultPolicyName"
+      :policy-schemas="policySchemas"
       @close="closeDialog"
       @submit="handleDialogSubmit"
     />
@@ -308,8 +318,20 @@ import Icon from '../common/Icon.vue'
 import TomlEditor from './TomlEditor.vue'
 import ModelEditDialog from './ModelEditDialog.vue'
 import ModelTestDialog from './ModelTestDialog.vue'
-import { getRawConfig } from '@/api/modules/config'
-import type { ModelTestModel, ModelTestProvider, SectionSchema } from '@/api/types/config'
+import { getRawConfig, listPolicies } from '@/api/modules/config'
+import type {
+  ModelTestModel,
+  ModelTestProvider,
+  PolicySchema,
+  SectionSchema,
+} from '@/api/types/config'
+import {
+  DEFAULT_POLICY,
+  findPolicySchema,
+  getModelWeightsParam,
+  isPlainObject,
+  resolveEffectivePolicyName,
+} from './modelPolicies'
 
 const { t } = useI18n()
 const dialogStore = useDialogStore()
@@ -321,11 +343,79 @@ interface Props {
   schema: SectionSchema[]
   modelValue: Record<string, any>
   readonly?: boolean
+  defaultPolicy?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   readonly: false,
+  defaultPolicy: DEFAULT_POLICY,
 })
+
+const policySchemas = ref<PolicySchema[]>([])
+
+const defaultPolicyName = computed(() => {
+  const schema = findPolicySchema(policySchemas.value, props.defaultPolicy)
+  return schema?.name ?? props.defaultPolicy ?? DEFAULT_POLICY
+})
+
+function policyDisplayName(name: string): string {
+  const key = `modelEditDialog.task.policies.${name}`
+  const translated = t(key)
+  if (translated !== key) return translated
+  const schema = findPolicySchema(policySchemas.value, name)
+  return schema?.description || name
+}
+
+function taskEffectivePolicy(task: any): string {
+  return resolveEffectivePolicyName(
+    task?.policy,
+    defaultPolicyName.value,
+    policySchemas.value
+  )
+}
+
+function taskPolicyText(task: any): string {
+  const explicit = typeof task?.policy === 'string' ? task.policy : ''
+  const effective = taskEffectivePolicy(task)
+  const name = policyDisplayName(effective)
+  return explicit
+    ? name
+    : t('modelConfigEditor.tasks.inheritedPolicy', { policy: name })
+}
+
+function taskPolicyParamsText(task: any): string {
+  const policy = taskEffectivePolicy(task)
+  const schema = findPolicySchema(policySchemas.value, policy)
+  const params = isPlainObject(task?.policy_params) ? task.policy_params : {}
+
+  if (!schema) {
+    return Object.keys(params).length > 0
+      ? t('modelConfigEditor.tasks.customParams')
+      : t('modelConfigEditor.tasks.defaultParams')
+  }
+  if (schema.parameters.length === 0) return '-'
+
+  const weightsParam = getModelWeightsParam(schema)
+  if (weightsParam) {
+    const weights = isPlainObject(params[weightsParam.key]) ? params[weightsParam.key] : {}
+    const entries = Object.entries(weights)
+    if (entries.length === 0) {
+      return t('modelConfigEditor.tasks.defaultParams')
+    }
+    return entries
+      .map(([model, weight]) =>
+        t('modelConfigEditor.tasks.weightItem', {
+          model,
+          weight: String(weight),
+        })
+      )
+      .join(', ')
+  }
+
+  return Object.keys(params).length > 0
+    ? t('modelConfigEditor.tasks.customParams')
+    : t('modelConfigEditor.tasks.defaultParams')
+}
 
 // Emits
 const emit = defineEmits<{
@@ -434,6 +524,12 @@ onMounted(async () => {
   } catch (error: any) {
     console.error('[ModelConfigEditor] 加载原始 TOML 失败:', error)
     errorMessage.value = error.message
+  }
+
+  try {
+    policySchemas.value = await listPolicies()
+  } catch (error) {
+    console.error('[ModelConfigEditor] 加载调度策略 Schema 失败:', error)
   }
 })
 

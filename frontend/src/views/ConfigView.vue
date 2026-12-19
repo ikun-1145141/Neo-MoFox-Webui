@@ -66,6 +66,7 @@
           :config-path="modelConfig?.config_path"
           :schema="modelConfig?.sections"
           :model-value="modelConfig?.data"
+          :default-policy="globalDefaultPolicy"
           @save="handleSave('model', $event)"
         />
 
@@ -124,6 +125,12 @@ type ConfigTab = typeof activeTab.value
 const botConfig = ref<EnhancedConfigResponse | null>(null)
 const modelConfig = ref<EnhancedConfigResponse | null>(null)
 const mcpConfig = ref<EnhancedConfigResponse | null>(null)
+
+// 任务策略留空时跟随 core.toml [llm].default_policy
+const globalDefaultPolicy = computed(() => {
+  const value = (botConfig.value?.data as any)?.llm?.default_policy
+  return typeof value === 'string' && value ? value : 'load_balanced'
+})
 
 // 加载状态
 const isLoading = ref(false)

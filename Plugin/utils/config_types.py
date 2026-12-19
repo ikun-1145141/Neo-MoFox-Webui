@@ -138,6 +138,30 @@ class EnhancedConfigResponse(BaseModel):
     data: dict[str, Any] = Field(default_factory=dict, description="配置数据")
 
 
+class PolicyParameterSchema(BaseModel):
+    """策略构造函数单个参数的 Schema 描述。"""
+
+    key: str = Field(..., description="参数名")
+    kind: Literal[
+        "integer", "number", "boolean", "string", "model_weights", "json"
+    ] = Field(..., description="参数类型")
+    default: Any = Field(default=None, description="构造函数默认值")
+    required: bool = Field(default=False, description="是否为必填参数")
+    annotation: str = Field(default="", description="原始类型注解")
+    minimum: float | None = Field(default=None, description="最小值约束（补充元数据）")
+    step: float | None = Field(default=None, description="输入步长提示")
+
+
+class PolicySchema(BaseModel):
+    """单个调度策略及其可配置参数。"""
+
+    name: str = Field(..., description="策略名称")
+    description: str = Field(default="", description="策略说明")
+    parameters: list[PolicyParameterSchema] = Field(
+        default_factory=list, description="策略参数列表"
+    )
+
+
 class FullWriteRequest(BaseModel):
     """全量写入请求（PUT）。
 

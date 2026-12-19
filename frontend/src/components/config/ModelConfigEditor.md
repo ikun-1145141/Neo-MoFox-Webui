@@ -150,6 +150,8 @@ interface Model {
 ```typescript
 interface ModelTask {
   model_list: string[]      // 模型列表
+  policy?: string           // 调度策略：round_robin / load_balanced / weighted_round_robin，留空跟随全局默认
+  policy_params?: Record<string, any> // 策略参数，按所选策略动态生成
   max_tokens?: number       // 最大 tokens
   temperature?: number      // 温度参数
   [key: string]: any        // 其他任务特定参数
@@ -158,6 +160,15 @@ interface ModelTask {
 // 任务配置是一个字典
 type ModelTasks = Record<string, ModelTask>
 ```
+
+策略列表与参数定义由 WebUI 后端 `GET /webui/api/config-model/policies` 提供，后端通过 `inspect.signature` 反射核心策略构造函数生成 Schema。任务编辑对话框会根据所选调度策略动态生成参数项：
+
+- `round_robin`：无额外参数
+- `weighted_round_robin`：按 `model_list` 为每个模型生成正整数权重，保存为
+  `policy_params = { weights = { "模型名" = 2 } }`
+- `load_balanced`：生成 `critical_penalty_multiplier`、`default_penalty_increment`、
+  `latency_weight`、`penalty_weight`、`usage_penalty_weight` 五个非负数值参数
+- 策略留空：跟随 `core.toml [llm].default_policy`，并展示该全局策略对应的参数项
 
 ## 功能说明
 

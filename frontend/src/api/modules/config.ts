@@ -11,6 +11,7 @@ import type {
   McpTestResult,
   ModelTestRequest,
   ModelTestResult,
+  PolicySchema,
   RemoteModelListRequest,
   RemoteModelOption,
   PluginConfigEntry,
@@ -111,6 +112,11 @@ export function testModel(request: ModelTestRequest): Promise<ModelTestResult> {
  */
 export function listProviders(): Promise<string[]> {
   return http.get(`${BASE}-model/providers`)
+}
+
+/** 获取核心已注册调度策略及其参数 Schema（后端通过 inspect.signature 反射）。 */
+export function listPolicies(): Promise<PolicySchema[]> {
+  return http.get(`${BASE}-model/policies`)
 }
 
 /**

@@ -21,9 +21,10 @@ from src.core.config.model_config import ModelConfig, init_model_config
 
 from ...utils.config_types import (
     ModelTestRequest, ModelTestResult, RemoteModelListRequest,
-    RemoteModelOption,
+    RemoteModelOption, PolicySchema,
 )
 from ...utils.model_test import run_model_test
+from ...utils.policy_schema import build_policy_schemas
 from ...utils.response import BaseResponse
 
 logger = get_logger("model_config_manager")
@@ -348,6 +349,10 @@ class ModelConfigManager:
             ]
         else:
             return [m.name for m in model_config.models]
+
+    async def list_policy_schemas(self) -> list[PolicySchema]:
+        """通过反射核心策略构造函数获取调度策略参数 Schema。"""
+        return await asyncio.to_thread(build_policy_schemas)
 
 
 # ===== 单例模式 =====
