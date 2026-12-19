@@ -161,7 +161,7 @@ interface ModelTask {
 type ModelTasks = Record<string, ModelTask>
 ```
 
-策略列表与参数定义由 WebUI 后端 `GET /webui/api/config-model/policies` 提供，后端通过 `inspect.signature` 反射核心策略构造函数生成 Schema。任务编辑对话框会根据所选调度策略动态生成参数项：
+策略列表与参数定义由 WebUI 后端 `GET /webui/api/config-model/policies` 提供，后端从核心策略的 Pydantic 参数模型（`params_model`）生成 Schema。任务编辑对话框会根据所选调度策略动态生成参数项：
 
 - `round_robin`：无额外参数
 - `weighted_round_robin`：按 `model_list` 为每个模型生成正整数权重，保存为

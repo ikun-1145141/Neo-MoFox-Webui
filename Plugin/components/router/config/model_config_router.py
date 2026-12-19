@@ -138,7 +138,7 @@ class ModelConfigRouter(BaseRouter):
             dependencies=[VerifiedDep],
         )
         async def list_policies() -> BaseResponse[list[PolicySchema]]:
-            """获取调度策略及其参数 Schema（由核心策略构造函数签名反射生成）。"""
+            """获取调度策略及其参数 Schema（由核心策略的 Pydantic 参数模型生成）。"""
             try:
                 policies = await self.manager.list_policy_schemas()
                 return BaseResponse.ok(data=policies, message="获取调度策略成功")

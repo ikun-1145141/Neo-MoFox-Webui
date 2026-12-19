@@ -1,31 +1,27 @@
-"""从核心策略构造函数反射生成策略参数 Schema。
+"""从核心策略的 Pydantic 参数模型生成策略参数 Schema。
 
-参数名、类型和默认值来自 ``inspect.signature``；核心策略类里以
-``raise ValueError`` 表达的数值约束无法从签名反射得到，因此对已知内置
-策略在这里补充最小值和步长提示。
+本模块是 WebUI 调度策略参数表单的唯一 Schema 来源：
+
+- 参数名、类型、默认值和约束（``ge`` / ``gt`` / ``step`` 等）均来自策略类
+  声明的 ``params_model``（``PolicyParams`` 子类）的 ``model_fields``；
+- 通过 ``POLICY_SPECS`` 枚举核心已注册策略，输出顺序稳定；
+- 不反射策略构造函数签名，也不再维护参数约束补充表。
+
+生成的 :class:`PolicySchema` 列表由 ``ModelConfigManager.list_policy_schemas``
+提供给 ``GET /webui/api/config-model/policies``。
 """
 
 from __future__ import annotations
 
 import inspect
 import types
-from typing import Any, Union, get_args, get_origin
+from typing import Annotated, Any, Union, get_args, get_origin
 
-from src.kernel.llm.policy import create_policy_supported_types
+from pydantic_core import PydanticUndefined
+
+from src.kernel.llm.policy import POLICY_SPECS, PolicySpec
 
 from .config_types import PolicyParameterSchema, PolicySchema
-
-# 核心策略构造函数的参数约束补充表：(策略名, 参数名) -> 约束。
-_PARAMETER_CONSTRAINTS: dict[tuple[str, str], dict[str, Any]] = {
-    ("load_balanced", "critical_penalty_multiplier"): {"minimum": 0, "step": 0.1},
-    ("load_balanced", "default_penalty_increment"): {"minimum": 0, "step": 0.1},
-    ("load_balanced", "latency_weight"): {"minimum": 0, "step": 1},
-    ("load_balanced", "penalty_weight"): {"minimum": 0, "step": 1},
-    ("load_balanced", "usage_penalty_weight"): {"minimum": 0, "step": 1},
-}
-
-_PREFERRED_ORDER = ("load_balanced", "round_robin", "weighted_round_robin")
-
 
 def _unwrap_optional(annotation: Any) -> Any:
     """去掉 Optional / X | None 中的 None 类型。"""
@@ -37,12 +33,16 @@ def _unwrap_optional(annotation: Any) -> Any:
     return annotation
 
 
-def _annotation_kind(annotation: Any) -> str:
-    """把构造函数类型注解映射为前端可渲染的参数类型。"""
-    if annotation is inspect.Parameter.empty:
-        return "string"
+def _unwrap_annotated(annotation: Any) -> Any:
+    """递归解包 Annotated[X, ...] 得到基础类型 X。"""
+    while get_origin(annotation) is Annotated:
+        annotation = get_args(annotation)[0]
+    return annotation
 
-    annotation = _unwrap_optional(annotation)
+
+def _annotation_kind(annotation: Any) -> str:
+    """把参数模型字段注解映射为前端可渲染的参数类型。"""
+    annotation = _unwrap_annotated(_unwrap_optional(annotation))
     if annotation is bool:
         return "boolean"
     if annotation is int:
@@ -56,7 +56,11 @@ def _annotation_kind(annotation: Any) -> str:
     if origin is dict or annotation is dict:
         args = get_args(annotation)
         # weighted_round_robin 的 weights: dict[str, int] -> 按模型名填权重
-        if len(args) == 2 and args[0] is str and args[1] is int:
+        if (
+            len(args) == 2
+            and _unwrap_annotated(args[0]) is str
+            and _unwrap_annotated(args[1]) is int
+        ):
             return "model_weights"
         return "json"
     if origin in (list, tuple) or annotation in (list, tuple):
@@ -65,7 +69,12 @@ def _annotation_kind(annotation: Any) -> str:
 
 
 def _json_safe_default(value: Any) -> Any:
-    if value is inspect.Parameter.empty:
+    """把 Pydantic 字段默认值转换为可 JSON 序列化的值。
+
+    ``PydanticUndefined``（必填字段无默认值）转换为 ``None``；容器类型做浅拷贝，
+    其他不可直接序列化的对象转为字符串。
+    """
+    if value is PydanticUndefined:
         return None
     if isinstance(value, (str, int, float, bool)) or value is None:
         return value
@@ -76,62 +85,93 @@ def _json_safe_default(value: Any) -> Any:
     return str(value)
 
 
+def _extract_minimum(field: Any) -> float | None:
+    """从 Pydantic FieldInfo.metadata 提取 ge / gt 约束。"""
+    minimum: float | None = None
+    for meta in field.metadata:
+        ge = getattr(meta, "ge", None)
+        gt = getattr(meta, "gt", None)
+        if ge is not None:
+            minimum = float(ge)
+        elif gt is not None:
+            minimum = float(gt)
+    return minimum
+
+
 def _build_parameter_schema(
-    policy_name: str, parameter: inspect.Parameter
+    field_name: str, field: Any
 ) -> PolicyParameterSchema:
-    annotation = parameter.annotation
-    kind = _annotation_kind(annotation)
-    constraints = dict(_PARAMETER_CONSTRAINTS.get((policy_name, parameter.name), {}))
-    if kind == "model_weights":
-        constraints.setdefault("minimum", 1)
-        constraints.setdefault("step", 1)
-    elif kind == "integer":
-        constraints.setdefault("step", 1)
+    """将单个 Pydantic 字段转换为前端可渲染的参数 Schema。
+
+    Args:
+        field_name: 参数模型中的字段名，作为表单参数 key。
+        field: Pydantic ``FieldInfo``，提供注解、默认值、约束与
+            ``json_schema_extra`` 渲染提示。
+
+    Returns:
+        包含参数类型、默认值、必填标记、最小值与步长的 Schema。
+    """
+    extra = field.json_schema_extra or {}
+    kind = extra.get("kind") or _annotation_kind(field.annotation)
+
+    if field.default is not PydanticUndefined:
+        default = field.default
+    elif field.default_factory is not None:
+        default = field.default_factory()
+    else:
+        default = None
+
+    minimum = _extract_minimum(field)
+    if kind == "model_weights" and minimum is None:
+        minimum = 1
+    step = extra.get("step")
+    if step is None and kind in ("model_weights", "integer"):
+        step = 1
 
     return PolicyParameterSchema(
-        key=parameter.name,
+        key=field_name,
         kind=kind,
-        default=_json_safe_default(parameter.default),
-        required=parameter.default is inspect.Parameter.empty,
-        annotation=str(annotation) if annotation is not inspect.Parameter.empty else "",
-        minimum=constraints.get("minimum"),
-        step=constraints.get("step"),
+        default=_json_safe_default(default),
+        required=field.is_required(),
+        annotation=str(field.annotation),
+        minimum=minimum,
+        step=step,
     )
 
 
-def _build_policy_schema(policy_name: str, policy_class: type) -> PolicySchema:
-    try:
-        signature = inspect.signature(policy_class.__init__, eval_str=True)
-    except (TypeError, ValueError):
-        signature = inspect.signature(policy_class.__init__)
+def _build_policy_schema(spec: PolicySpec) -> PolicySchema:
+    """根据策略注册信息生成单个策略的完整参数 Schema。
 
-    parameters: list[PolicyParameterSchema] = []
-    for parameter in signature.parameters.values():
-        if parameter.name == "self":
-            continue
-        if parameter.kind in (
-            inspect.Parameter.VAR_POSITIONAL,
-            inspect.Parameter.VAR_KEYWORD,
-        ):
-            continue
-        parameters.append(_build_parameter_schema(policy_name, parameter))
+    Args:
+        spec: ``POLICY_SPECS`` 中的策略注册项，包含策略名、策略类与参数模型。
 
-    doc = inspect.getdoc(policy_class) or ""
+    Returns:
+        策略名称、首行说明文档与全部参数 Schema 组成的响应模型。
+    """
+    params_model = spec.params_cls
+    parameters = [
+        _build_parameter_schema(field_name, field)
+        for field_name, field in params_model.model_fields.items()
+    ]
+
+    doc = inspect.getdoc(spec.policy_cls) or ""
     description = doc.splitlines()[0].strip() if doc else ""
 
     return PolicySchema(
-        name=policy_name,
+        name=spec.name,
         description=description,
         parameters=parameters,
     )
 
 
 def build_policy_schemas() -> list[PolicySchema]:
-    """返回所有核心已注册策略的参数 Schema，内置策略按固定顺序排列。"""
-    names = list(create_policy_supported_types.keys())
-    ordered = [name for name in _PREFERRED_ORDER if name in names]
-    ordered.extend(sorted(name for name in names if name not in ordered))
+    """返回所有核心已注册策略的参数 Schema。
+
+    顺序直接沿用 ``POLICY_SPECS`` 的注册顺序，保证接口响应顺序稳定。
+
+    Returns:
+        每个已注册策略对应的 :class:`PolicySchema` 列表。
+    """
     return [
-        _build_policy_schema(name, create_policy_supported_types[name])
-        for name in ordered
+        _build_policy_schema(POLICY_SPECS[name]) for name in POLICY_SPECS
     ]

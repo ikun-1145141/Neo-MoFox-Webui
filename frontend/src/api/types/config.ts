@@ -198,7 +198,7 @@ export type PolicyParameterKind =
   | 'model_weights'
   | 'json'
 
-/** 策略构造函数单个参数的 Schema。 */
+/** 调度策略参数模型字段的 Schema。 */
 export interface PolicyParameterSchema {
   key: string
   kind: PolicyParameterKind

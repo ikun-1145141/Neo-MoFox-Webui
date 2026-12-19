@@ -599,7 +599,7 @@ interface Props {
   models?: string[] // 任务编辑时需要的模型列表
   providersInfo?: Record<string, any>[] // 完整提供商信息（用于识别 DeepSeek responses）
   defaultPolicy?: string // 全局默认调度策略（core.toml [llm].default_policy）
-  policySchemas?: PolicySchema[] // 后端反射核心策略构造函数得到的参数 Schema
+  policySchemas?: PolicySchema[] // 后端从核心策略 Pydantic 参数模型生成的参数 Schema
 }
 
 const props = withDefaults(defineProps<Props>(), {

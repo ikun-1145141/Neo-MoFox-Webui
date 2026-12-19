@@ -2,7 +2,7 @@
  * 任务级 LLM 调度策略（policy）的表单数据转换与校验。
  *
  * 策略名称、参数名、类型和默认值均来自 WebUI 后端
- * `GET /webui/api/config-model/policies`（由核心策略构造函数签名反射生成），
+ * `GET /webui/api/config-model/policies`（由核心策略的 Pydantic 参数模型生成），
  * 这里只保留与表单编辑相关的通用逻辑，不再硬编码具体策略参数。
  */
 

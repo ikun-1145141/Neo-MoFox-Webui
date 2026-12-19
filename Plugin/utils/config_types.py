@@ -139,16 +139,16 @@ class EnhancedConfigResponse(BaseModel):
 
 
 class PolicyParameterSchema(BaseModel):
-    """策略构造函数单个参数的 Schema 描述。"""
+    """调度策略参数模型字段的 Schema 描述。"""
 
     key: str = Field(..., description="参数名")
     kind: Literal[
         "integer", "number", "boolean", "string", "model_weights", "json"
     ] = Field(..., description="参数类型")
-    default: Any = Field(default=None, description="构造函数默认值")
+    default: Any = Field(default=None, description="字段默认值")
     required: bool = Field(default=False, description="是否为必填参数")
     annotation: str = Field(default="", description="原始类型注解")
-    minimum: float | None = Field(default=None, description="最小值约束（补充元数据）")
+    minimum: float | None = Field(default=None, description="最小值约束")
     step: float | None = Field(default=None, description="输入步长提示")
 
 

@@ -351,7 +351,7 @@ class ModelConfigManager:
             return [m.name for m in model_config.models]
 
     async def list_policy_schemas(self) -> list[PolicySchema]:
-        """通过反射核心策略构造函数获取调度策略参数 Schema。"""
+        """从核心策略的 Pydantic 参数模型生成调度策略参数 Schema。"""
         return await asyncio.to_thread(build_policy_schemas)
 
 

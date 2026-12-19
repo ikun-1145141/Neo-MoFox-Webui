@@ -114,7 +114,7 @@ export function listProviders(): Promise<string[]> {
   return http.get(`${BASE}-model/providers`)
 }
 
-/** 获取核心已注册调度策略及其参数 Schema（后端通过 inspect.signature 反射）。 */
+/** 获取核心已注册调度策略及其参数 Schema（后端从策略 Pydantic 参数模型生成）。 */
 export function listPolicies(): Promise<PolicySchema[]> {
   return http.get(`${BASE}-model/policies`)
 }
