@@ -1055,6 +1055,7 @@ const messages = {
       },
     },
     modelEditDialog: {
+      advancedConfigured: '已配置',
       modelList: {
         placeholder: '点击获取列表，或直接输入模型 ID',
         loading: '正在获取模型列表…',
@@ -1100,6 +1101,7 @@ const messages = {
         forceStreamLabel: '强制流式输出模式',
         toolCallCompatLabel: 'Tool Call 兼容模式',
         extraParamsLabel: '额外参数',
+        httpSpecialKeysLabel: 'HTTP 特殊键',
         extraParamsDesc: '用于 API 调用时的额外配置，支持 TOML inline object 或 JSON（不含 headers/query/body 特殊键）',
         extraParamsPlaceholder: '{ tool_choice = "auto" } 或 { "tool_choice": "auto" }',
         toolChoiceAutoPreset: '填入 tool_choice = "auto"',
@@ -2367,6 +2369,7 @@ const messages = {
       },
     },
     modelEditDialog: {
+      advancedConfigured: 'Configured',
       modelList: {
         placeholder: 'Click to load models, or enter a model ID',
         loading: 'Loading models…',
@@ -2412,6 +2415,7 @@ const messages = {
         forceStreamLabel: 'Force streaming mode',
         toolCallCompatLabel: 'Tool Call compatibility mode',
         extraParamsLabel: 'Extra Params',
+        httpSpecialKeysLabel: 'HTTP Special Keys',
         extraParamsDesc: 'Extra API call configuration, supports TOML inline object or JSON (excluding headers/query/body special keys)',
         extraParamsPlaceholder: '{ tool_choice = "auto" } or { "tool_choice": "auto" }',
         toolChoiceAutoPreset: 'Fill tool_choice = "auto"',

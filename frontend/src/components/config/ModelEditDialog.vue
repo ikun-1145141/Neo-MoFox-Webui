@@ -221,69 +221,78 @@
               </label>
             </div>
 
-            <div class="form-field">
-              <label for="model-extra-params">{{ t('modelEditDialog.model.extraParamsLabel') }}</label>
-              <p class="field-description">{{ t('modelEditDialog.model.extraParamsDesc') }}</p>
-              <textarea
-                id="model-extra-params"
-                v-model="extraParamsText"
-                :placeholder="t('modelEditDialog.model.extraParamsPlaceholder')"
-                rows="4"
-              />
-              <button type="button" class="preset-btn" @click="fillToolChoiceAuto">
-                {{ t('modelEditDialog.model.toolChoiceAutoPreset') }}
-              </button>
-            </div>
+            <details class="advanced-section">
+              <summary class="advanced-summary">
+                <Icon icon="material-symbols:keyboard-arrow-right-rounded" :size="20" class="advanced-chevron" />
+                <span class="advanced-title">{{ t('modelEditDialog.model.extraParamsLabel') }} / {{ t('modelEditDialog.model.httpSpecialKeysLabel') }}</span>
+                <span v-if="hasModelExtraConfig" class="advanced-badge">{{ t('modelEditDialog.advancedConfigured') }}</span>
+              </summary>
+              <div class="advanced-body">
+                <div class="form-field">
+                  <label for="model-extra-params">{{ t('modelEditDialog.model.extraParamsLabel') }}</label>
+                  <p class="field-description">{{ t('modelEditDialog.model.extraParamsDesc') }}</p>
+                  <textarea
+                    id="model-extra-params"
+                    v-model="extraParamsText"
+                    :placeholder="t('modelEditDialog.model.extraParamsPlaceholder')"
+                    rows="4"
+                  />
+                  <button type="button" class="preset-btn" @click="fillToolChoiceAuto">
+                    {{ t('modelEditDialog.model.toolChoiceAutoPreset') }}
+                  </button>
+                </div>
 
-            <!-- HTTP 层特殊键：headers / query / body -->
-            <p class="field-description section-divider">
-              {{ t('modelEditDialog.model.httpSpecialKeysDesc') }}
-            </p>
+                <!-- HTTP 层特殊键：headers / query / body -->
+                <p class="field-description section-divider">
+                  {{ t('modelEditDialog.model.httpSpecialKeysDesc') }}
+                </p>
 
-            <div class="form-field">
-              <label for="model-extra-headers">{{ t('modelEditDialog.model.headersLabel') }}</label>
-              <p class="field-description">{{ t('modelEditDialog.model.headersDesc') }}</p>
-              <textarea
-                id="model-extra-headers"
-                v-model="headersText"
-                :placeholder="t('modelEditDialog.model.headersPlaceholder')"
-                rows="3"
-              />
-            </div>
+                <div class="form-field">
+                  <label for="model-extra-headers">{{ t('modelEditDialog.model.headersLabel') }}</label>
+                  <p class="field-description">{{ t('modelEditDialog.model.headersDesc') }}</p>
+                  <textarea
+                    id="model-extra-headers"
+                    v-model="headersText"
+                    :placeholder="t('modelEditDialog.model.headersPlaceholder')"
+                    rows="3"
+                  />
+                </div>
 
-            <div class="form-field">
-              <label for="model-extra-query">{{ t('modelEditDialog.model.queryLabel') }}</label>
-              <p class="field-description">{{ t('modelEditDialog.model.queryDesc') }}</p>
-              <textarea
-                id="model-extra-query"
-                v-model="queryText"
-                :placeholder="t('modelEditDialog.model.queryPlaceholder')"
-                rows="3"
-              />
-            </div>
+                <div class="form-field">
+                  <label for="model-extra-query">{{ t('modelEditDialog.model.queryLabel') }}</label>
+                  <p class="field-description">{{ t('modelEditDialog.model.queryDesc') }}</p>
+                  <textarea
+                    id="model-extra-query"
+                    v-model="queryText"
+                    :placeholder="t('modelEditDialog.model.queryPlaceholder')"
+                    rows="3"
+                  />
+                </div>
 
-            <div class="form-field">
-              <label for="model-extra-body">{{ t('modelEditDialog.model.bodyLabel') }}</label>
-              <p class="field-description">{{ t('modelEditDialog.model.bodyDesc') }}</p>
-              <textarea
-                id="model-extra-body"
-                v-model="bodyText"
-                :placeholder="t('modelEditDialog.model.bodyPlaceholder')"
-                rows="3"
-              />
-              <!-- 快捷添加服务端内置 web_search 工具（仅 DeepSeek responses 提供商可用） -->
-              <button
-                type="button"
-                class="preset-btn"
-                :class="{ 'preset-btn--disabled': !isDeepSeekProvider }"
-                :disabled="!isDeepSeekProvider"
-                :title="webSearchReason"
-                @click="fillWebSearchTool"
-              >
-                <Icon icon="material-symbols:travel-explore-rounded" :size="18" />
-                <span>{{ t('modelEditDialog.model.webSearchPreset') }}</span>
-              </button>
-            </div>
+                <div class="form-field">
+                  <label for="model-extra-body">{{ t('modelEditDialog.model.bodyLabel') }}</label>
+                  <p class="field-description">{{ t('modelEditDialog.model.bodyDesc') }}</p>
+                  <textarea
+                    id="model-extra-body"
+                    v-model="bodyText"
+                    :placeholder="t('modelEditDialog.model.bodyPlaceholder')"
+                    rows="3"
+                  />
+                  <!-- 快捷添加服务端内置 web_search 工具（仅 DeepSeek responses 提供商可用） -->
+                  <button
+                    type="button"
+                    class="preset-btn"
+                    :class="{ 'preset-btn--disabled': !isDeepSeekProvider }"
+                    :disabled="!isDeepSeekProvider"
+                    :title="webSearchReason"
+                    @click="fillWebSearchTool"
+                  >
+                    <Icon icon="material-symbols:travel-explore-rounded" :size="18" />
+                    <span>{{ t('modelEditDialog.model.webSearchPreset') }}</span>
+                  </button>
+                </div>
+              </div>
+            </details>
 
             <div class="form-field checkbox-field">
               <label class="custom-checkbox">
@@ -345,120 +354,129 @@
               </div>
             </div>
 
-            <div class="form-field">
-              <label for="task-policy">{{ t('modelEditDialog.task.policyLabel') }}</label>
-              <p class="field-description">{{ t('modelEditDialog.task.policyDesc') }}</p>
-              <MdSelect
-                :model-value="taskPolicyValue"
-                :options="policyOptions"
-                :placeholder="inheritPolicyLabel"
-                :aria-label="t('modelEditDialog.task.policyLabel')"
-                @update:model-value="handleTaskPolicyChange"
-              />
-              <span class="field-hint">{{ taskPolicyHint }}</span>
-            </div>
+            <details class="advanced-section">
+              <summary class="advanced-summary">
+                <Icon icon="material-symbols:keyboard-arrow-right-rounded" :size="20" class="advanced-chevron" />
+                <span class="advanced-title">{{ t('modelEditDialog.task.policyLabel') }}</span>
+                <span class="advanced-badge">{{ policyDisplayName(effectivePolicyName) }}</span>
+              </summary>
+              <div class="advanced-body">
+                <div class="form-field">
+                  <label for="task-policy">{{ t('modelEditDialog.task.policyLabel') }}</label>
+                  <p class="field-description">{{ t('modelEditDialog.task.policyDesc') }}</p>
+                  <MdSelect
+                    :model-value="taskPolicyValue"
+                    :options="policyOptions"
+                    :placeholder="inheritPolicyLabel"
+                    :aria-label="t('modelEditDialog.task.policyLabel')"
+                    @update:model-value="handleTaskPolicyChange"
+                  />
+                  <span class="field-hint">{{ taskPolicyHint }}</span>
+                </div>
 
-            <div v-if="unknownTaskPolicy" class="policy-warning">
-              <Icon icon="material-symbols:warning-outline-rounded" :size="18" />
-              <span>{{ t('modelEditDialog.task.unknownPolicyHint', { policy: taskPolicyValue }) }}</span>
-            </div>
+                <div v-if="unknownTaskPolicy" class="policy-warning">
+                  <Icon icon="material-symbols:warning-outline-rounded" :size="18" />
+                  <span>{{ t('modelEditDialog.task.unknownPolicyHint', { policy: taskPolicyValue }) }}</span>
+                </div>
 
-            <div v-if="!effectivePolicySchema" class="policy-params-card">
-              <p class="field-description policy-params-desc">
-                {{ t('modelEditDialog.task.policySchemaUnavailable') }}
-              </p>
-            </div>
+                <div v-if="!effectivePolicySchema">
+                  <p class="field-description policy-params-desc">
+                    {{ t('modelEditDialog.task.policySchemaUnavailable') }}
+                  </p>
+                </div>
 
-            <div v-else class="policy-params-card">
-              <h4 class="policy-params-title">{{ t('modelEditDialog.task.policyParamsTitle') }}</h4>
-              <p v-if="effectivePolicySchema.parameters.length === 0" class="field-description policy-params-desc">
-                {{ t('modelEditDialog.task.policyNoParams') }}
-              </p>
-              <template v-else>
-                <p class="field-description">{{ t('modelEditDialog.task.policyParamsHint') }}</p>
-                <div class="policy-param-list">
-                  <div
-                    v-for="param in effectivePolicySchema.parameters"
-                    :key="param.key"
-                  >
-                    <template v-if="param.kind === 'model_weights'">
-                      <p class="field-description">{{ t('modelEditDialog.task.weightsDesc') }}</p>
-                      <p v-if="weightedModelNames.length === 0" class="field-hint">
-                        {{ t('modelEditDialog.task.weightsEmpty') }}
-                      </p>
-                      <div v-else class="weight-list">
+                <div v-else class="policy-params">
+                  <h4 class="policy-params-title">{{ t('modelEditDialog.task.policyParamsTitle') }}</h4>
+                  <p v-if="effectivePolicySchema.parameters.length === 0" class="field-description policy-params-desc">
+                    {{ t('modelEditDialog.task.policyNoParams') }}
+                  </p>
+                  <template v-else>
+                    <p class="field-description">{{ t('modelEditDialog.task.policyParamsHint') }}</p>
+                    <div class="policy-param-list">
+                      <div
+                        v-for="param in effectivePolicySchema.parameters"
+                        :key="param.key"
+                      >
+                        <template v-if="param.kind === 'model_weights'">
+                          <p class="field-description">{{ t('modelEditDialog.task.weightsDesc') }}</p>
+                          <p v-if="weightedModelNames.length === 0" class="field-hint">
+                            {{ t('modelEditDialog.task.weightsEmpty') }}
+                          </p>
+                          <div v-else class="weight-list">
+                            <div
+                              v-for="(modelName, idx) in weightedModelNames"
+                              :key="`${param.key}-${modelName}`"
+                              class="weight-row"
+                            >
+                              <label :for="`task-weight-${param.key}-${idx}`">{{ modelName }}</label>
+                              <input
+                                :id="`task-weight-${param.key}-${idx}`"
+                                :value="getWeightDraftValue(param.key, modelName)"
+                                type="number"
+                                :min="param.minimum ?? 1"
+                                :step="param.step ?? 1"
+                                @input="setWeightDraftValue(param.key, modelName, $event)"
+                              />
+                            </div>
+                          </div>
+                          <p v-if="getStaleWeightNames(param.key).length > 0" class="field-hint policy-stale-hint">
+                            {{ t('modelEditDialog.task.staleWeightsHint', { models: getStaleWeightNames(param.key).join(', ') }) }}
+                          </p>
+                        </template>
+
                         <div
-                          v-for="(modelName, idx) in weightedModelNames"
-                          :key="`${param.key}-${modelName}`"
-                          class="weight-row"
+                          v-else-if="param.kind === 'number' || param.kind === 'integer'"
+                          class="form-field"
                         >
-                          <label :for="`task-weight-${param.key}-${idx}`">{{ modelName }}</label>
+                          <label :for="`task-policy-${param.key}`">
+                            {{ policyParamLabel(effectivePolicySchema.name, param) }}
+                            <span class="param-key">{{ param.key }}</span>
+                          </label>
                           <input
-                            :id="`task-weight-${param.key}-${idx}`"
-                            :value="getWeightDraftValue(param.key, modelName)"
+                            :id="`task-policy-${param.key}`"
+                            v-model.number="policyParamsDraft[param.key]"
                             type="number"
-                            :min="param.minimum ?? 1"
-                            :step="param.step ?? 1"
-                            @input="setWeightDraftValue(param.key, modelName, $event)"
+                            :min="param.minimum ?? undefined"
+                            :step="param.step ?? (param.kind === 'integer' ? 1 : 'any')"
+                            :placeholder="param.default !== null && param.default !== undefined ? String(param.default) : ''"
                           />
                         </div>
+
+                        <div v-else-if="param.kind === 'boolean'" class="form-field">
+                          <label class="policy-checkbox">
+                            <input v-model="policyParamsDraft[param.key]" type="checkbox" />
+                            <span>{{ policyParamLabel(effectivePolicySchema.name, param) }}</span>
+                            <span class="param-key">{{ param.key }}</span>
+                          </label>
+                        </div>
+
+                        <div v-else-if="param.kind === 'string'" class="form-field">
+                          <label :for="`task-policy-${param.key}`">
+                            {{ policyParamLabel(effectivePolicySchema.name, param) }}
+                            <span class="param-key">{{ param.key }}</span>
+                          </label>
+                          <input
+                            :id="`task-policy-${param.key}`"
+                            v-model="policyParamsDraft[param.key]"
+                            type="text"
+                          />
+                        </div>
+
+                        <div v-else class="form-field">
+                          <label>
+                            {{ policyParamLabel(effectivePolicySchema.name, param) }}
+                            <span class="param-key">{{ param.key }}</span>
+                          </label>
+                          <p class="field-hint">
+                            {{ t('modelEditDialog.task.unsupportedParamType', { type: param.kind }) }}
+                          </p>
+                        </div>
                       </div>
-                      <p v-if="getStaleWeightNames(param.key).length > 0" class="field-hint policy-stale-hint">
-                        {{ t('modelEditDialog.task.staleWeightsHint', { models: getStaleWeightNames(param.key).join(', ') }) }}
-                      </p>
-                    </template>
-
-                    <div
-                      v-else-if="param.kind === 'number' || param.kind === 'integer'"
-                      class="form-field"
-                    >
-                      <label :for="`task-policy-${param.key}`">
-                        {{ policyParamLabel(effectivePolicySchema.name, param) }}
-                        <span class="param-key">{{ param.key }}</span>
-                      </label>
-                      <input
-                        :id="`task-policy-${param.key}`"
-                        v-model.number="policyParamsDraft[param.key]"
-                        type="number"
-                        :min="param.minimum ?? undefined"
-                        :step="param.step ?? (param.kind === 'integer' ? 1 : 'any')"
-                        :placeholder="param.default !== null && param.default !== undefined ? String(param.default) : ''"
-                      />
                     </div>
-
-                    <div v-else-if="param.kind === 'boolean'" class="form-field">
-                      <label class="policy-checkbox">
-                        <input v-model="policyParamsDraft[param.key]" type="checkbox" />
-                        <span>{{ policyParamLabel(effectivePolicySchema.name, param) }}</span>
-                        <span class="param-key">{{ param.key }}</span>
-                      </label>
-                    </div>
-
-                    <div v-else-if="param.kind === 'string'" class="form-field">
-                      <label :for="`task-policy-${param.key}`">
-                        {{ policyParamLabel(effectivePolicySchema.name, param) }}
-                        <span class="param-key">{{ param.key }}</span>
-                      </label>
-                      <input
-                        :id="`task-policy-${param.key}`"
-                        v-model="policyParamsDraft[param.key]"
-                        type="text"
-                      />
-                    </div>
-
-                    <div v-else class="form-field">
-                      <label>
-                        {{ policyParamLabel(effectivePolicySchema.name, param) }}
-                        <span class="param-key">{{ param.key }}</span>
-                      </label>
-                      <p class="field-hint">
-                        {{ t('modelEditDialog.task.unsupportedParamType', { type: param.kind }) }}
-                      </p>
-                    </div>
-                  </div>
+                  </template>
                 </div>
-              </template>
-            </div>
+              </div>
+            </details>
 
             <div class="form-row">
               <div class="form-field">
@@ -636,6 +654,16 @@ const effectivePolicySchema = computed(() =>
   findPolicySchema(props.policySchemas, effectivePolicyName.value)
 )
 const weightedModelNames = computed(() => uniqueModelNames(formData.value.model_list))
+const hasModelExtraConfig = computed(() => {
+  const isNonEmpty = (text: string) => {
+    const trimmed = text.trim()
+    return trimmed !== '' && trimmed !== '{}'
+  }
+  return isNonEmpty(extraParamsText.value) ||
+    isNonEmpty(headersText.value) ||
+    isNonEmpty(queryText.value) ||
+    isNonEmpty(bodyText.value)
+})
 const inheritPolicyLabel = computed(() =>
   t('modelEditDialog.task.policyInheritOption', {
     policy: policyDisplayName(defaultPolicyName.value),
@@ -1494,14 +1522,77 @@ async function handleSubmit() {
   line-height: 1.4;
 }
 
-.policy-params-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
+.advanced-section {
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: 12px;
   background: var(--md-sys-color-surface-container-low, var(--md-sys-color-surface-container));
+}
+
+.advanced-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+  border-radius: 12px;
+  transition: background-color 0.2s;
+}
+
+.advanced-summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced-summary:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+}
+
+.advanced-summary:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+
+.advanced-chevron {
+  flex-shrink: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.advanced-section[open] .advanced-chevron {
+  transform: rotate(90deg);
+}
+
+.advanced-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.advanced-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.policy-params {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .policy-params-title {
