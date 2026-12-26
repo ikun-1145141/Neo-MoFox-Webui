@@ -216,8 +216,12 @@ export interface PolicySchema {
   parameters: PolicyParameterSchema[]
 }
 
-/** 仅这三种协议支持自动枚举，不限制供应商配置中已有的其他类型。 */
-export type RemoteModelClientType = 'openai' | 'anthropic' | 'gemini'
+/** 核心模型客户端支持自动枚举的协议类型，不限制供应商配置中已有的其他类型。 */
+export type RemoteModelClientType =
+  | 'openai'
+  | 'openai_response'
+  | 'anthropic'
+  | 'gemini'
 
 /** 远程模型列表请求，对应后端 RemoteModelListRequest。 */
 export interface RemoteModelListRequest {

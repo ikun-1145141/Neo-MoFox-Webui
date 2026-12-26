@@ -787,7 +787,7 @@ watch(
 // 标题
 const title = ref('')
 
-// 远程列表只使用当前页面的供应商快照，不保存配置。
+// 远程列表优先使用当前页面的供应商快照，不保存配置。
 const remoteModelOptions = ref<RemoteModelOption[]>([])
 const remoteModelsLoading = ref(false)
 const remoteModelsError = ref('')
@@ -799,18 +799,25 @@ const remoteProvider = computed(() => props.providersInfo.find(
   provider => String(provider?.name ?? '') === String(formData.value.api_provider ?? '')
 ))
 
+const remoteModelClientTypes = new Set([
+  'openai',
+  'openai_response',
+  'anthropic',
+  'gemini',
+])
+
 const remoteModelRequest = computed<RemoteModelListRequest | null>(() => {
   const provider = remoteProvider.value
   if (!provider) return null
-  const clientType = String(provider.client_type ?? '')
-  if (clientType !== 'openai' && clientType !== 'anthropic' && clientType !== 'gemini') return null
+  const clientType = String(provider.client_type ?? '').trim().toLowerCase().replace(/-/g, '_')
+  if (!remoteModelClientTypes.has(clientType)) return null
   const key = provider.api_key
   return {
     base_url: String(provider.base_url ?? '').trim(),
     api_key: Array.isArray(key)
       ? key.filter((value): value is string => typeof value === 'string')
       : typeof key === 'string' ? key : '',
-    client_type: clientType,
+    client_type: clientType as RemoteModelListRequest['client_type'],
   }
 })
 
@@ -821,7 +828,7 @@ const remoteModelsNotice = computed(() => {
   const request = remoteModelRequest.value
   if (!request) return t('modelEditDialog.modelList.unsupported')
   const keys = Array.isArray(request.api_key) ? request.api_key : [request.api_key]
-  if (!request.base_url || !keys.some(key => key.trim())) {
+  if (!request.base_url || !keys.some(key => typeof key === 'string' && key.trim())) {
     return t('modelEditDialog.modelList.missingConfig')
   }
   return ''

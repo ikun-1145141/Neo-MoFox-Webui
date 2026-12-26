@@ -679,14 +679,14 @@ def get_components(self) -> list[type]:
 }
 ```
 
-- `api_key` 可为字符串或字符串列表，仅使用首个非空密钥。
-- `client_type` 仅支持 `openai`、`anthropic`、`gemini`；不改变原有供应商类型选项。
-- 使用前端当前配置快照，无须先保存；不写 TOML、不热重载，也不发送聊天补全请求。
-- 成功响应为 `BaseResponse[list[RemoteModelOption]]`，`data` 中每项包含 `id: str` 与 `display_name: str | null`。
-- 远程列表逻辑集中在现有 `ModelConfigManager`，负责基础地址拼接、协议鉴权、分页、去重和 Gemini 标识符规范化；成功及业务错误统一使用现有 `BaseResponse`，Router 仅转发结果。
-- 整个后端枚举过程限时 15 秒，前端请求限时 20 秒。失败返回安全的本地错误文案，不包含密钥或上游原始响应正文。
+- 请求提交页面供应商快照（`base_url`、`api_key`、`client_type`）；新增或修改供应商后无须先保存，不写 TOML、不热重载，也不发送聊天补全请求。
+- 后端用快照构造临时 `APIProviderSection` 直接传入核心 `llm_api.list_provider_models()`，不会修改全局配置或消耗保存配置的密钥轮询状态；`api_key` 取首个非空密钥。核心 API 仅接受供应商配置节，要求核心 `1.3.0-alpha.4` 及以上（`llm_api` 1.3.0）。
+- 核心支持 OpenAI、OpenAI Responses、Anthropic 与 Gemini 的模型列表；Bedrock 等不支持的类型返回明确错误，由用户手动输入模型 ID。
+- 成功响应为 `BaseResponse[list[RemoteModelOption]]`，`data` 中每项包含 `id: str` 与 `display_name: str | null`，由 `ProviderModelInfo.model_id` 与 `display_name` 映射并去重排序得到。
+- `ModelConfigManager` 统一处理供应商不存在、配置无效、超时、认证失败、限流及上游错误映射；成功及业务错误统一使用现有 `BaseResponse`，Router 仅转发结果。
+- 整次核心查询限时 15 秒，前端请求限时 20 秒。失败返回安全的本地错误文案，不包含密钥或上游原始响应正文。
 
-前端在模型标识符输入框展开时请求列表，输入仅触发本地筛选。仅在新增模式、名称为空且用户选择选项时，将模型 ID 同时填入模型名称。
+前端在模型标识符输入框展开时提交当前供应商快照请求列表，输入仅触发本地筛选。仅在新增模式、名称为空且用户选择选项时，将模型 ID 同时填入模型名称。
 
 
 ## 增补：未保存模型连通性测试（2026-10-04）

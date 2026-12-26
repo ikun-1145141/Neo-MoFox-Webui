@@ -192,11 +192,11 @@ class PatchWriteRequest(BaseModel):
 
 
 class RemoteModelListRequest(BaseModel):
-    """使用页面中的供应商配置查询模型，不保存配置或消耗模型调用。"""
+    """使用页面供应商配置快照查询模型，不保存配置。"""
 
     base_url: str = Field(..., description="当前供应商的 API 基础地址")
     api_key: str | list[str] = Field(..., repr=False, description="API 密钥或密钥列表")
-    client_type: Literal["openai", "anthropic", "gemini"] = Field(
+    client_type: Literal["openai", "openai_response", "anthropic", "gemini"] = Field(
         ..., description="支持枚举模型的供应商协议"
     )
 

@@ -64,7 +64,7 @@ class ModelConfigRouter(BaseRouter):
         async def list_remote_models(
             request: RemoteModelListRequest,
         ) -> BaseResponse[list[RemoteModelOption]]:
-            """读取远程模型列表，不持久化请求中的供应商信息。"""
+            """按页面供应商快照读取远程模型列表。"""
             return await self.manager.list_remote_models(request)
 
         @self.app.post(

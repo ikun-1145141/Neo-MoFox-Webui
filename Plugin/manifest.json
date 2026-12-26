@@ -99,10 +99,11 @@
     "entry_point": "plugin.py",
     "api_version": {
         "config_api": "1.0.0",
+        "llm_api": "1.3.0",
         "log_api": "1.0.0",
         "plugin_api": "1.0.0"
     },
-    "min_core_version": "1.3.0-alpha.3",
+    "min_core_version": "1.3.0-alpha.4",
     "python_dependencies": [
         "aiohttp",
         "lxml",
